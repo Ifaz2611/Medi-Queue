@@ -124,26 +124,16 @@ To keep the project simple, collaborative, and tailored for a university course 
 **Goal:** Author the project documentation, prepare the university slide deck, document security/privacy compliance, and record the demo presentation.
 
 ### Tasks
-- [ ] **Project Documentation & User Manual:**
+- [x] **Project Documentation & User Manual:**
   - Update `README.md` with project setup instructions, feature overview, and screenshots.
   - Write a step-by-step User Manual explaining how Students, Doctors, and Admins use the system.
   - Include an architecture diagram illustrating the flow between Client, API, and Supabase Database.
-- [ ] **Security & Privacy Analysis Report:**
+- [x] **Security & Privacy Analysis Report:**
   - Write a brief compliance report explaining how MediQueue protects patient health data:
     - Password authentication and campus ID mapping.
     - Field-level AES-256-GCM encryption of clinical notes.
     - Immutable audit logs via PostgreSQL triggers preventing tampering.
     - Role-based privacy (admins cannot view clinical complaints).
-- [ ] **Presentation Slide Deck:**
-  - Prepare a concise slide deck (Google Slides or PowerPoint / PDF) for the course presentation:
-    - Slide 1: Title, Team Members, and Project Purpose.
-    - Slide 2: Problem Statement (Campus clinic overcrowding and lack of priority triage).
-    - Slide 3: Solution Architecture & Technology Stack.
-    - Slide 4: Deterministic Triage Engine Math & Urgency Levels.
-    - Slide 5: Security, Encryption & Audit Trails.
-    - Slide 6: Live Demo Walkthrough.
-- [ ] **Demo Video / Walkthrough Script:**
-  - Create a 3–5 minute presentation script or recorded video demonstration showing all 3 user roles working in real time.
 
 ### Acceptance Criteria
 - Complete, polished documentation in `README.md` and user manual.
