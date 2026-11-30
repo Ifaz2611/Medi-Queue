@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Activity,
   CalendarClock,
@@ -39,9 +39,50 @@ function AdminDashboard() {
     b.timestamp.localeCompare(a.timestamp),
   );
 
-  // Metadata-only metrics: derived from queue metadata the admin API
-  // already returns. No clinical fields (complaint/symptoms/severity/
-  // notes) are read or displayed — RBAC privacy boundary.
+  // Client-side filter states
+  const [searchUserId, setSearchUserId] = useState("");
+  const [roleFilter, setRoleFilter] = useState("All");
+  const [actionFilter, setActionFilter] = useState("All");
+
+  // Dynamically extract distinct action strings from the audit logs
+  const distinctActions = useMemo(() => {
+    const set = new Set<string>();
+    for (const log of logs) {
+      if (log.action) set.add(log.action);
+    }
+    return Array.from(set).sort();
+  }, [logs]);
+
+  // Check if any filter is currently applied
+  const hasActiveFilters =
+    searchUserId.trim() !== "" ||
+    roleFilter !== "All" ||
+    actionFilter !== "All";
+
+  const handleResetFilters = () => {
+    setSearchUserId("");
+    setRoleFilter("All");
+    setActionFilter("All");
+  };
+
+  // Pure client-side filtering using useMemo
+  const filteredLogs = useMemo(() => {
+    const query = searchUserId.trim().toLowerCase();
+    return logs.filter((log) => {
+      if (query && !log.userId.toLowerCase().includes(query)) {
+        return false;
+      }
+      if (roleFilter !== "All" && log.role !== roleFilter) {
+        return false;
+      }
+      if (actionFilter !== "All" && log.action !== actionFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [logs, searchUserId, roleFilter, actionFilter]);
+
+  // Metadata-only metrics: derived from queue metadata
   const total = appointments.length;
   const completed = appointments.filter(
     (a) => a.status === "Completed",
@@ -124,8 +165,8 @@ function AdminDashboard() {
             Appointment Queue (metadata)
           </h2>
         </div>
-        {/* Mobile: stacked cards so metadata stays readable without
-            horizontal scrolling. */}
+
+        {/* Mobile: stacked cards */}
         <div className="divide-y divide-slate-100 lg:hidden">
           {queue.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-slate-400">
@@ -207,14 +248,73 @@ function AdminDashboard() {
           </div>
           <span className="text-xs text-slate-400">read-only</span>
         </div>
+
+        {/* Client-Side Audit Log Filter Toolbar */}
+        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* User ID text search */}
+            <div className="min-w-[140px] flex-1 sm:max-w-xs">
+              <input
+                type="text"
+                value={searchUserId}
+                onChange={(e) => setSearchUserId(e.target.value)}
+                placeholder="Search User ID..."
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
+              />
+            </div>
+
+            {/* Role Filter */}
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
+            >
+              <option value="All">All Roles</option>
+              <option value="student">student</option>
+              <option value="doctor">doctor</option>
+              <option value="admin">admin</option>
+            </select>
+
+            {/* Action Filter */}
+            <select
+              value={actionFilter}
+              onChange={(e) => setActionFilter(e.target.value)}
+              className="max-w-[220px] truncate rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
+            >
+              <option value="All">All Actions</option>
+              {distinctActions.map((action) => (
+                <option key={action} value={action}>
+                  {action}
+                </option>
+              ))}
+            </select>
+
+            {/* Reset Filters button (visible only when filters are active) */}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset filters
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Mobile: stacked audit entries */}
         <div className="divide-y divide-slate-100 lg:hidden">
-          {!hydrated || logs.length === 0 ? (
+          {!hydrated || filteredLogs.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-slate-400">
-              {hydrated ? "No events recorded." : "Loading audit trail…"}
+              {!hydrated
+                ? "Loading audit trail…"
+                : logs.length === 0
+                  ? "No events recorded."
+                  : "No events match the selected filters."}
             </p>
           ) : (
-            logs.map((log) => (
+            filteredLogs.map((log) => (
               <div key={log.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-2">
@@ -256,17 +356,21 @@ function AdminDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {!hydrated || logs.length === 0 ? (
+              {!hydrated || filteredLogs.length === 0 ? (
                 <tr>
                   <td
                     colSpan={5}
                     className="px-5 py-6 text-center text-slate-400"
                   >
-                    {hydrated ? "No events recorded." : "Loading audit trail…"}
+                    {!hydrated
+                      ? "Loading audit trail…"
+                      : logs.length === 0
+                        ? "No events recorded."
+                        : "No events match the selected filters."}
                   </td>
                 </tr>
               ) : (
-                logs.map((log) => (
+                filteredLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50">
                     <td className="whitespace-nowrap px-5 py-2.5 text-slate-600">
                       {formatTime(log.timestamp)}
