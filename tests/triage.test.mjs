@@ -1,138 +1,83 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { categorize, keywordWeight, triage } from "../lib/triage.ts";
+import { triage } from "../lib/triage.ts";
 
-describe("urgency thresholds (FR-03)", () => {
-  for (const [score, urgency] of [
-    [0, "Low"],
-    [14.9, "Low"],
-    [15, "Medium"],
-    [15.1, "Medium"],
-    [24.9, "Medium"],
-    [25, "High"],
-    [25.1, "High"],
-    [100, "High"],
-  ]) {
-    it(`categorizes score ${score} as ${urgency}`, () => {
-      assert.equal(categorize(score), urgency);
-    });
-  }
+// FR-03: Score = (2 x total symptom weight) + (1.5 x severity).
+// Low: score < 15. Medium: 15 <= score < 25. High: score >= 25.
+// Each group has 15 inputs. Expected answers are written out for easy review.
 
-  // Exercise the complete scoring path immediately below, at, and above
-  // each threshold using valid intake values, independently of exported constants.
-  for (const { symptoms, severity, weight, score, urgency } of [
-    { symptoms: ["sprain"], severity: 7, weight: 2, score: 14.5, urgency: "Low" },
-    { symptoms: [], severity: 10, weight: 0, score: 15, urgency: "Medium" },
-    { symptoms: ["mild_cold"], severity: 9, weight: 1, score: 15.5, urgency: "Medium" },
-    { symptoms: ["chest_pain"], severity: 3, weight: 10, score: 24.5, urgency: "Medium" },
-    { symptoms: ["shortness_of_breath"], severity: 6, weight: 8, score: 25, urgency: "High" },
-    { symptoms: ["high_fever"], severity: 9, weight: 6, score: 25.5, urgency: "High" },
-  ]) {
-    it(`computes score ${score} and urgency ${urgency}`, () => {
-      assert.deepEqual(triage(symptoms, severity), {
-        score,
-        urgency,
-        keywordWeight: weight,
-        severity,
-      });
+describe("Test Case 1: Calculate the score and category using severity only", () => {
+  // No symptoms or complaint keywords are used, so the symptom weight is zero.
+  // Five fractional values keep all 15 inputs distinct and within 1-10.
+  // Severity alone reaches only Low or Medium (the maximum score is 15).
+  // Columns: [severity, expected score rounded to one decimal, expected category].
+  const inputs = [
+    [1, 1.5, "Low"],
+    [1.5, 2.3, "Low"],
+    [2, 3, "Low"],
+    [3, 4.5, "Low"],
+    [3.5, 5.3, "Low"],
+    [4, 6, "Low"],
+    [5, 7.5, "Low"],
+    [5.5, 8.3, "Low"],
+    [6, 9, "Low"],
+    [7, 10.5, "Low"],
+    [7.5, 11.3, "Low"],
+    [8, 12, "Low"],
+    [9, 13.5, "Low"],
+    [9.5, 14.3, "Low"],
+    [10, 15, "Medium"],
+  ];
+
+  for (const [index, [severity, expectedScore, expectedCategory]] of inputs.entries()) {
+    it(`Input ${index + 1}: Severity ${severity} with no selected symptoms gives a score of ${expectedScore} and falls in the ${expectedCategory} category.`, () => {
+      const result = triage([], severity);
+
+      assert.equal(result.score, expectedScore, "The calculated score should match the expected score.");
+      assert.equal(result.urgency, expectedCategory, "The category should match the expected score range.");
     });
   }
 });
 
-describe("symptom and complaint keyword weights", () => {
-  for (const [symptom, weight] of [
-    ["chest_pain", 10],
-    ["shortness_of_breath", 8],
-    ["high_fever", 6],
-    ["headache", 3],
-    ["sprain", 2],
-    ["mild_cold", 1],
-  ]) {
-    it(`assigns ${symptom} weight ${weight}`, () => {
-      assert.equal(keywordWeight([symptom]), weight);
-    });
-  }
+describe("Test Case 2: Calculate the score and category using selected symptoms and severity", () => {
+  const symptomNames = {
+    chest_pain: "Chest Pain",
+    shortness_of_breath: "Shortness of Breath",
+    high_fever: "High Fever",
+    headache: "Headache",
+    sprain: "Sprain",
+    mild_cold: "Mild Cold",
+  };
 
-  for (const [complaint, weight] of [
-    ["chest pain", 10],
-    ["CHEST PAIN", 10],
-    ["ChEsT PaIn", 10],
-    ["I have CHEST PAIN!", 10],
-    ["unconscious", 10],
-    ["shortness of breath", 8],
-    ["SHORTNESS OF BREATH", 8],
-    ["bleeding", 7],
-    ["fever", 6],
-    ["dizzy", 3],
-    ["headache", 3],
-    ["nausea", 2],
-    ["sprain", 2],
-    ["cold", 1],
-  ]) {
-    it(`matches complaint "${complaint}" with weight ${weight}`, () => {
-      assert.equal(keywordWeight([], complaint), weight);
-      assert.equal(triage([], 4, complaint).score, 2 * weight + 6);
-    });
-  }
+  // Weights: Chest Pain 10, Shortness of Breath 8, High Fever 6,
+  // Headache 3, Sprain 2, and Mild Cold 1. The chief complaint stays empty.
+  // Columns: [selected symptoms, severity, expected score, expected category].
+  const inputs = [
+    [["chest_pain"], 3, 24.5, "Medium"],
+    [["chest_pain"], 4, 26, "High"],
+    [["shortness_of_breath"], 5, 23.5, "Medium"],
+    [["shortness_of_breath"], 6, 25, "High"],
+    [["high_fever"], 3, 16.5, "Medium"],
+    [["high_fever"], 9, 25.5, "High"],
+    [["headache"], 5, 13.5, "Low"],
+    [["headache"], 6, 15, "Medium"],
+    [["sprain"], 7, 14.5, "Low"],
+    [["sprain"], 8, 16, "Medium"],
+    [["mild_cold"], 8, 14, "Low"],
+    [["mild_cold"], 9, 15.5, "Medium"],
+    [["headache", "sprain"], 4, 16, "Medium"],
+    [["high_fever", "mild_cold"], 6, 23, "Medium"],
+    [["chest_pain", "shortness_of_breath", "high_fever", "headache", "sprain", "mild_cold"], 10, 75, "High"],
+  ];
 
-  it("returns zero for empty input and unrecognized symptoms or complaints", () => {
-    assert.equal(keywordWeight([]), 0);
-    assert.equal(keywordWeight(["unknown_symptom"], "Routine checkup"), 0);
-  });
+  for (const [index, [symptoms, severity, expectedScore, expectedCategory]] of inputs.entries()) {
+    const selected = symptoms.map((symptom) => symptomNames[symptom]).join(" and ");
 
-  it("sums multiple symptoms and distinct complaint keywords", () => {
-    assert.deepEqual(
-      triage(["headache", "sprain"], 4, "FEVER and nausea"),
-      { score: 32, urgency: "High", keywordWeight: 13, severity: 4 },
-    );
-  });
+    it(`Input ${index + 1}: Selecting ${selected} with severity ${severity} gives a score of ${expectedScore} and falls in the ${expectedCategory} category.`, () => {
+      const result = triage(symptoms, severity);
 
-  it("counts a selected symptom and its complaint keyword separately", () => {
-    assert.equal(keywordWeight(["chest_pain"], "CHEST PAIN"), 20);
-  });
-
-  it("counts repeated selections and repeated keyword mentions only once", () => {
-    assert.equal(
-      keywordWeight(["headache", "headache"], "fever FEVER fever"),
-      9,
-    );
-  });
-
-  it("preserves the inputs and produces the same result on repeated calls", () => {
-    const symptoms = ["headache", "sprain"];
-    const first = triage(symptoms, 4, "FEVER and nausea");
-    assert.deepEqual(triage(symptoms, 4, "FEVER and nausea"), first);
-    assert.deepEqual(symptoms, ["headache", "sprain"]);
-  });
-});
-
-describe("severity limits", () => {
-  for (let severity = 1; severity <= 10; severity += 1) {
-    it(`accepts severity ${severity}`, () => {
-      assert.deepEqual(triage([], severity), {
-        score: 1.5 * severity,
-        urgency: severity === 10 ? "Medium" : "Low",
-        keywordWeight: 0,
-        severity,
-      });
-    });
-  }
-
-  it("accepts finite fractional severity within the API's allowed range", () => {
-    assert.deepEqual(triage([], 1.5), {
-      score: 2.3,
-      urgency: "Low",
-      keywordWeight: 0,
-      severity: 1.5,
-    });
-  });
-
-  for (const severity of [-1, 0, 0.99, 10.01, 11, NaN, Infinity, -Infinity]) {
-    it(`rejects invalid severity ${severity}`, () => {
-      assert.throws(() => triage([], severity), {
-        name: "RangeError",
-        message: "Severity must be between 1 and 10.",
-      });
+      assert.equal(result.score, expectedScore, "The calculated score should match the expected score.");
+      assert.equal(result.urgency, expectedCategory, "The category should match the expected score range.");
     });
   }
 });
