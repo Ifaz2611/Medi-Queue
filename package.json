@@ -9,6 +9,7 @@
     "test": "node --experimental-strip-types --import ./tests/helpers/typescript-loader.mjs --test tests/*.test.mjs",
     "test:triage": "node --experimental-strip-types --import ./tests/helpers/typescript-loader.mjs --test --test-reporter=spec tests/triage.test.mjs",
     "test:crypto": "node --experimental-strip-types --import ./tests/helpers/typescript-loader.mjs --test tests/crypto.test.mjs",
+    "test:doctor-notes": "node --experimental-strip-types --import ./tests/helpers/typescript-loader.mjs --test --test-reporter=spec tests/doctor-notes.test.mjs",
     "test:rbac": "node --experimental-strip-types --import ./tests/helpers/typescript-loader.mjs --test tests/rbac.test.mjs",
     "lint": "eslint"
   },
