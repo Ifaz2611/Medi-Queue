@@ -134,6 +134,17 @@ To keep the project simple, collaborative, and tailored for a university course 
     - Field-level AES-256-GCM encryption of clinical notes.
     - Immutable audit logs via PostgreSQL triggers preventing tampering.
     - Role-based privacy (admins cannot view clinical complaints).
+- [ ] **Audit Log Filters on Admin Page (`app/admin/page.tsx`):**
+  - Add client-side filtering to the Immutable Audit Log card on the Admin dashboard:
+    - **Action filter** — dropdown of distinct `log.action` values (check `lib/server/audit.ts` for the exact action strings).
+    - **Role filter** — `All / student / doctor / admin`.
+    - **User ID search** — text input filtering `log.userId` (case-insensitive).
+    - **Reset filters** button, visible only when a filter is active.
+  - Filtering must be derived from the existing `logs` array using `useState` + `useMemo` — purely client-side, no API changes.
+  - Must work in BOTH the desktop table view and the mobile stacked-card view (both render `logs` today — update both).
+  - Match existing styling: reuse `Card`, badges, and Tailwind classes already used on the page.
+  - **Scope limits:** modify ONLY `app/admin/page.tsx`. Do NOT touch `lib/server/*`, `schema.sql`, API routes, or `lib/store.tsx`.
+  - **Definition of done:** `npx tsc --noEmit` and `npm run lint` pass; filters update both table and mobile views in real time.
 
 ### Acceptance Criteria
 - Complete, polished documentation in `README.md` and user manual.
