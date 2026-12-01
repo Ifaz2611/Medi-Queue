@@ -134,7 +134,7 @@ To keep the project simple, collaborative, and tailored for a university course 
     - Field-level AES-256-GCM encryption of clinical notes.
     - Immutable audit logs via PostgreSQL triggers preventing tampering.
     - Role-based privacy (admins cannot view clinical complaints).
-- [ ] **Audit Log Filters on Admin Page (`app/admin/page.tsx`):**
+- [x] **Audit Log Filters on Admin Page (`app/admin/page.tsx`):**
   - Add client-side filtering to the Immutable Audit Log card on the Admin dashboard:
     - **Action filter** — dropdown of distinct `log.action` values (check `lib/server/audit.ts` for the exact action strings).
     - **Role filter** — `All / student / doctor / admin`.
